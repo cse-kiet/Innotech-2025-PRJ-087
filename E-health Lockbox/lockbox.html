@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Blockchain E-Health Lockbox</title>
+  <script src="https://cdn.jsdelivr.net/npm/web3@latest/dist/web3.min.js"></script>
+  <style>
+    body { font-family: Arial; background: #f6f8ff; text-align: center; padding: 40px; }
+    h1 { color: #3f51b5; }
+    button { padding: 10px 20px; margin: 10px; border-radius: 8px; border: none;
+             background: #3f51b5; color: white; cursor: pointer; }
+    input { padding: 8px; width: 250px; border-radius: 6px; border: 1px solid #ccc; }
+    .box { background: white; padding: 25px; border-radius: 10px;
+           box-shadow: 0 0 10px rgba(0,0,0,0.1); display: inline-block; }
+  </style>
+</head>
+<body>
+  <h1>🩺 Blockchain E-Health Lockbox</h1>
+
+  <div class="box">
+    <h3>1️⃣ Upload Record to IPFS</h3>
+    <input type="text" id="ipfsHash" placeholder="Enter IPFS Hash (bafy...)" />
+    <button onclick="uploadRecord()">Upload</button>
+  </div>
+
+  <div class="box">
+    <h3>2️⃣ Grant Access to Doctor</h3>
+    <input type="text" id="doctorAddress" placeholder="Doctor Wallet Address" /><br><br>
+    <input type="number" id="timeLimit" placeholder="Access Time (seconds)" /><br><br>
+    <button onclick="grantAccess()">Grant Access</button>
+  </div>
+
+  <div class="box">
+    <h3>3️⃣ View My Records</h3>
+    <button onclick="getRecords()">View Records</button>
+    <div id="output"></div>
+  </div>
+
+  <script>
+    // ⚙️ Replace with your contract details
+    const contractAddress = "0xdd06A0456101e0eBE59214C3E074Db94D768A0dF";
+    const contractABI = [ [
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "_doctor",
+				"type": "address"
+			},
+			{
+				"internalType": "uint256",
+				"name": "_durationInMinutes",
+				"type": "uint256"
+			}
+		],
+		"name": "grantAccess",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "_doctor",
+				"type": "address"
+			}
+		],
+		"name": "revokeAccess",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"stateMutability": "nonpayable",
+		"type": "constructor"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "string",
+				"name": "_ipfsHash",
+				"type": "string"
+			}
+		],
+		"name": "uploadRecord",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			}
+		],
+		"name": "accessList",
+		"outputs": [
+			{
+				"internalType": "uint256",
+				"name": "validUntil",
+				"type": "uint256"
+			},
+			{
+				"internalType": "bool",
+				"name": "granted",
+				"type": "bool"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "_doctor",
+				"type": "address"
+			}
+		],
+		"name": "canAccess",
+		"outputs": [
+			{
+				"internalType": "bool",
+				"name": "",
+				"type": "bool"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "getRecords",
+		"outputs": [
+			{
+				"components": [
+					{
+						"internalType": "string",
+						"name": "ipfsHash",
+						"type": "string"
+					},
+					{
+						"internalType": "uint256",
+						"name": "timestamp",
+						"type": "uint256"
+					}
+				],
+				"internalType": "struct EHealthLockbox.Record[]",
+				"name": "",
+				"type": "tuple[]"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [],
+		"name": "patient",
+		"outputs": [
+			{
+				"internalType": "address",
+				"name": "",
+				"type": "address"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "uint256",
+				"name": "",
+				"type": "uint256"
+			}
+		],
+		"name": "records",
+		"outputs": [
+			{
+				"internalType": "string",
+				"name": "ipfsHash",
+				"type": "string"
+			},
+			{
+				"internalType": "uint256",
+				"name": "timestamp",
+				"type": "uint256"
+			}
+		],
+		"stateMutability": "view",
+		"type": "function"
+	}
+] ];
+
+    let web3;
+    let contract;
+    let accounts;
+
+    async function loadWeb3() {
+      if (window.ethereum) {
+        web3 = new Web3(window.ethereum);
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        accounts = await web3.eth.getAccounts();
+        contract = new web3.eth.Contract(contractABI, contractAddress);
+        alert("✅ Connected to MetaMask: " + accounts[0]);
+      } else {
+        alert("MetaMask not detected!");
+      }
+    }
+
+    async function uploadRecord() {
+      const hash = document.getElementById("ipfsHash").value;
+      await contract.methods.uploadRecord(hash).send({ from: accounts[0] });
+      alert("✅ Record Uploaded to Blockchain");
+    }
+
+    async function grantAccess() {
+      const addr = document.getElementById("doctorAddress").value;
+      const time = document.getElementById("timeLimit").value;
+      await contract.methods.grantAccess(addr, time).send({ from: accounts[0] });
+      alert("✅ Access Granted Successfully");
+    }
+
+    async function getRecords() {
+      const recs = await contract.methods.getRecords().call({ from: accounts[0] });
+      document.getElementById("output").innerHTML = "<b>Stored IPFS Hashes:</b><br>" + recs.join("<br>");
+    }
+
+    loadWeb3();
+  </script>
+</body>
+</html>
